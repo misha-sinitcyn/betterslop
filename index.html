@@ -1,0 +1,881 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <title>betterslop</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    html, body { height: 100%; overflow: hidden; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: #0d1117; color: #c9d1d9; }
+
+    /* Tab bar */
+    #tab-bar {
+      display: flex;
+      align-items: center;
+      background: #161b22;
+      border-bottom: 1px solid #30363d;
+      height: 38px;
+      padding: 0 4px;
+      -webkit-app-region: drag;
+      user-select: none;
+    }
+    .tab {
+      -webkit-app-region: no-drag;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 12px;
+      background: #0d1117;
+      border: 1px solid #30363d;
+      border-bottom: none;
+      border-radius: 6px 6px 0 0;
+      color: #8b949e;
+      font-size: 12px;
+      cursor: pointer;
+      max-width: 200px;
+      margin-right: 2px;
+    }
+    .tab.active { background: #0d1117; color: #f0f6fc; border-color: #58a6ff; border-bottom: 1px solid #0d1117; }
+    .tab .close-btn { font-size: 14px; opacity: 0.5; cursor: pointer; margin-left: auto; -webkit-app-region: no-drag; }
+    .tab .close-btn:hover { opacity: 1; color: #f85149; }
+    .tab-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    #add-tab {
+      -webkit-app-region: no-drag;
+      background: none;
+      border: 1px solid #30363d;
+      color: #8b949e;
+      font-size: 18px;
+      cursor: pointer;
+      padding: 2px 10px;
+      border-radius: 4px;
+      margin-left: 4px;
+    }
+    #add-tab:hover { color: #f0f6fc; border-color: #58a6ff; }
+
+    /* Main content area */
+    #content { display: flex; flex-direction: column; height: calc(100% - 38px); }
+
+    .tab-pane { display: none; flex-direction: column; height: 100%; }
+    .tab-pane.active { display: flex; }
+
+    /* Terminal pane */
+    .terminal-pane {
+      height: 50%;
+      min-height: 100px;
+      position: relative;
+      background: #0d1117;
+      border-bottom: 2px solid #30363d;
+    }
+    .terminal-pane .xterm-container { width: 100%; height: 100%; overflow: hidden; }
+    .terminal-pane .xterm { height: 100%; }
+    .terminal-pane .xterm-viewport { overflow-y: hidden !important; }
+    .terminal-pane .xterm-screen { height: 100% !important; }
+
+    /* Resize handle */
+    .resize-handle {
+      height: 4px;
+      background: #30363d;
+      cursor: ns-resize;
+      flex-shrink: 0;
+    }
+    .resize-handle:hover { background: #58a6ff; }
+
+    /* Bottom panes: Linear + GitHub side by side */
+    .bottom-panes {
+      display: flex;
+      flex: 1;
+      min-height: 100px;
+    }
+    .webview-pane {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      border-right: 1px solid #30363d;
+      position: relative;
+      overflow: hidden;
+    }
+    .webview-pane:last-child { border-right: none; }
+
+    /* Webview sub-tab bar */
+    .wv-tab-bar {
+      display: flex;
+      align-items: center;
+      background: #161b22;
+      border-bottom: 1px solid #30363d;
+      height: 26px;
+      padding: 0 2px;
+      flex-shrink: 0;
+      overflow-x: auto;
+      overflow-y: hidden;
+    }
+    .wv-tab-bar::-webkit-scrollbar { height: 0; }
+    .wv-tab {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      padding: 3px 8px;
+      background: #0d1117;
+      border: 1px solid #30363d;
+      border-bottom: none;
+      border-radius: 4px 4px 0 0;
+      color: #8b949e;
+      font-size: 10px;
+      cursor: pointer;
+      max-width: 160px;
+      min-width: 40px;
+      margin-right: 1px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      flex-shrink: 0;
+    }
+    .wv-tab.active { color: #f0f6fc; border-color: #58a6ff; }
+    .wv-tab .wv-close { font-size: 12px; opacity: 0.4; cursor: pointer; margin-left: 4px; flex-shrink: 0; }
+    .wv-tab .wv-close:hover { opacity: 1; color: #f85149; }
+    .wv-tab-add {
+      background: none; border: none; color: #8b949e; font-size: 14px; cursor: pointer; padding: 0 6px; flex-shrink: 0;
+    }
+    .wv-tab-add:hover { color: #f0f6fc; }
+
+    .webview-header {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 3px 8px;
+      background: #161b22;
+      border-bottom: 1px solid #30363d;
+      font-size: 11px;
+      height: 28px;
+      flex-shrink: 0;
+    }
+    .webview-header .nav-btn {
+      background: none; border: none; color: #8b949e; font-size: 14px; cursor: pointer; padding: 0 3px;
+    }
+    .webview-header .nav-btn:hover { color: #f0f6fc; }
+    .webview-header input {
+      flex: 1;
+      background: #0d1117;
+      border: 1px solid #30363d;
+      color: #c9d1d9;
+      padding: 2px 8px;
+      border-radius: 4px;
+      font-size: 11px;
+      outline: none;
+    }
+    .webview-header input:focus { border-color: #58a6ff; }
+    .webview-header label { color: #8b949e; font-weight: 600; flex-shrink: 0; }
+
+    .wv-container { flex: 1; position: relative; }
+    .wv-container webview {
+      position: absolute;
+      top: 0; left: 0; width: 100%; height: 100%;
+      display: none;
+      border: none;
+    }
+    .wv-container webview.active { display: flex; }
+
+    /* Vertical resize handle */
+    .vresize-handle {
+      width: 4px;
+      background: #30363d;
+      cursor: ew-resize;
+      flex-shrink: 0;
+    }
+    .vresize-handle:hover { background: #58a6ff; }
+  </style>
+  <link rel="stylesheet" href="./node_modules/@xterm/xterm/css/xterm.css">
+  <style>
+    /* ghostty-web uses canvas, no xterm CSS needed but keep it for fallback */
+  </style>
+</head>
+<body>
+  <div id="tab-bar">
+    <button id="add-tab" title="New Tab">+</button>
+    <div style="flex:1"></div>
+    <div id="history-wrap" style="position:relative;-webkit-app-region:no-drag;">
+      <button id="history-btn" title="Closed Tabs" style="background:none;border:1px solid #30363d;color:#8b949e;font-size:13px;cursor:pointer;padding:3px 10px;border-radius:4px;">History</button>
+      <div id="history-dropdown" style="display:none;position:absolute;right:0;top:32px;background:#161b22;border:1px solid #30363d;border-radius:6px;min-width:260px;max-height:400px;overflow-y:auto;z-index:999;box-shadow:0 8px 24px rgba(0,0,0,0.4);"></div>
+    </div>
+  </div>
+  <div id="content"></div>
+
+  <script>
+    const { Terminal } = require('@xterm/xterm');
+    const { FitAddon } = require('@xterm/addon-fit');
+    const { WebLinksAddon } = require('@xterm/addon-web-links');
+    const { WebglAddon } = require('@xterm/addon-webgl');
+    const { CanvasAddon } = require('@xterm/addon-canvas');
+    const { Unicode11Addon } = require('@xterm/addon-unicode11');
+    const { ipcRenderer } = require('electron');
+
+    let tabCounter = 0;
+    let activeTabId = null;
+    const tabs = {};
+    const closedTabs = [];  // stack of {name, linearUrls, linearActive, githubUrls, githubActive, tabId} for reopen
+
+    const tabBar = document.getElementById('tab-bar');
+    const addTabBtn = document.getElementById('add-tab');
+    const content = document.getElementById('content');
+
+    // ---- Webview sub-tab manager ----
+    class WebviewTabs {
+      constructor(paneEl, partition, defaultUrl, initialUrls, initialActive) {
+        this.paneEl = paneEl;
+        this.partition = partition;
+        this.defaultUrl = defaultUrl;
+        this.tabs = [];
+        this.activeId = null;
+        this.counter = 0;
+
+        this.tabBar = paneEl.querySelector('.wv-tab-bar');
+        this.addBtn = paneEl.querySelector('.wv-tab-add');
+        this.urlInput = paneEl.querySelector('.wv-url');
+        this.container = paneEl.querySelector('.wv-container');
+        this.backBtn = paneEl.querySelector('.nav-back');
+        this.fwdBtn = paneEl.querySelector('.nav-fwd');
+
+        this.addBtn.addEventListener('click', () => this.addTab(this.defaultUrl));
+        this.urlInput.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter') this.navigateActive(this.urlInput.value.trim());
+        });
+        this.backBtn.addEventListener('click', () => {
+          const wv = this.getActiveWebview();
+          if (wv && wv.canGoBack()) wv.goBack();
+        });
+        this.fwdBtn.addEventListener('click', () => {
+          const wv = this.getActiveWebview();
+          if (wv && wv.canGoForward()) wv.goForward();
+        });
+
+        // Init with provided URLs or default
+        if (initialUrls && initialUrls.length > 0) {
+          initialUrls.forEach(url => this.addTab(url));
+          if (initialActive >= 0 && initialActive < this.tabs.length) {
+            this.switchTab(this.tabs[initialActive].id);
+          }
+        } else {
+          this.addTab(defaultUrl);
+        }
+      }
+
+      addTab(url) {
+        this.counter++;
+        const id = `wvt-${this.counter}`;
+
+        // Create webview
+        const wv = document.createElement('webview');
+        wv.setAttribute('src', url);
+        wv.setAttribute('partition', this.partition);
+        wv.setAttribute('id', id);
+        wv.setAttribute('allowpopups', '');
+        this.container.appendChild(wv);
+
+        // Create tab element
+        const tabEl = document.createElement('div');
+        tabEl.className = 'wv-tab';
+        tabEl.dataset.id = id;
+        const title = url.replace(/^https?:\/\//, '').split('/')[0];
+        tabEl.innerHTML = `<span class="wv-tab-title">${title}</span><span class="wv-close">&times;</span>`;
+        this.tabBar.insertBefore(tabEl, this.addBtn);
+
+        // Events
+        tabEl.addEventListener('click', (e) => {
+          if (e.target.classList.contains('wv-close')) {
+            this.closeTab(id);
+            return;
+          }
+          this.switchTab(id);
+        });
+
+        // Update tab title when page loads
+        wv.addEventListener('page-title-updated', (e) => {
+          const titleSpan = tabEl.querySelector('.wv-tab-title');
+          titleSpan.textContent = e.title;
+          titleSpan.title = e.title;
+        });
+
+        // Update URL bar on navigation
+        wv.addEventListener('did-navigate', (e) => {
+          if (this.activeId === id) this.urlInput.value = e.url;
+        });
+        wv.addEventListener('did-navigate-in-page', (e) => {
+          if (this.activeId === id && e.isMainFrame) this.urlInput.value = e.url;
+        });
+
+        // Handle Cmd+click / target=_blank -> new sub-tab
+        wv.addEventListener('new-window', (e) => {
+          e.preventDefault();
+          this.addTab(e.url);
+        });
+
+        this.tabs.push({ id, tabEl, wv });
+        this.switchTab(id);
+        return id;
+      }
+
+      switchTab(id) {
+        this.tabs.forEach(t => {
+          t.tabEl.classList.toggle('active', t.id === id);
+          t.wv.classList.toggle('active', t.id === id);
+        });
+        this.activeId = id;
+        const wv = this.getActiveWebview();
+        if (wv) this.urlInput.value = wv.src || this.defaultUrl;
+      }
+
+      closeTab(id) {
+        const idx = this.tabs.findIndex(t => t.id === id);
+        if (idx === -1) return;
+        const t = this.tabs[idx];
+        t.tabEl.remove();
+        t.wv.remove();
+        this.tabs.splice(idx, 1);
+
+        if (this.tabs.length === 0) {
+          this.addTab(this.defaultUrl);
+        } else if (this.activeId === id) {
+          this.switchTab(this.tabs[Math.min(idx, this.tabs.length - 1)].id);
+        }
+      }
+
+      navigateActive(url) {
+        if (!url) return;
+        if (!url.startsWith('http')) url = 'https://' + url;
+        const wv = this.getActiveWebview();
+        if (wv) wv.src = url;
+      }
+
+      getActiveWebview() {
+        const t = this.tabs.find(t => t.id === this.activeId);
+        return t ? t.wv : null;
+      }
+
+      destroy() {
+        this.tabs.forEach(t => t.wv.remove());
+        this.tabs = [];
+      }
+    }
+
+    // ---- Main tab management ----
+    function createTab(name, cwd, snapshot) {
+      tabCounter++;
+      const tabId = `tab-${tabCounter}`;
+      const tabName = name || `Agent ${tabCounter}`;
+
+      // Tab button
+      const tabEl = document.createElement('div');
+      tabEl.className = 'tab';
+      tabEl.dataset.tabId = tabId;
+      tabEl.innerHTML = `<span class="tab-name">${tabName}</span><span class="close-btn">&times;</span>`;
+      tabBar.insertBefore(tabEl, addTabBtn);
+
+      // Close button — use mousedown to beat any drag/region handling
+      tabEl.querySelector('.close-btn').addEventListener('mousedown', (e) => {
+        e.stopPropagation();
+        e.stopImmediatePropagation();
+        e.preventDefault();
+        closeTab(tabId);
+      });
+
+      // Click anywhere else on tab to switch
+      tabEl.addEventListener('click', () => {
+        switchTab(tabId);
+      });
+
+      // Drag to reorder
+      tabEl.setAttribute('draggable', 'true');
+      tabEl.addEventListener('dragstart', (e) => {
+        e.dataTransfer.setData('text/plain', tabId);
+        tabEl.style.opacity = '0.4';
+      });
+      tabEl.addEventListener('dragend', () => {
+        tabEl.style.opacity = '1';
+      });
+      tabEl.addEventListener('dragover', (e) => {
+        e.preventDefault();
+        e.dataTransfer.dropEffect = 'move';
+      });
+      tabEl.addEventListener('drop', (e) => {
+        e.preventDefault();
+        const draggedId = e.dataTransfer.getData('text/plain');
+        if (draggedId === tabId) return;
+        const draggedTab = tabs[draggedId];
+        if (!draggedTab) return;
+        // Insert dragged tab before this one
+        tabBar.insertBefore(draggedTab.tabEl, tabEl);
+        saveSession();
+      });
+
+      // Double-click tab to rename
+      tabEl.addEventListener('dblclick', (e) => {
+        e.stopPropagation();
+        const span = tabEl.querySelector('.tab-name');
+        if (!span) return;
+        const oldName = span.textContent;
+        const input = document.createElement('input');
+        input.type = 'text';
+        input.value = oldName;
+        input.style.cssText = 'background:#0d1117;border:1px solid #58a6ff;color:#f0f6fc;font-size:12px;padding:1px 4px;border-radius:3px;width:120px;outline:none;';
+        span.replaceWith(input);
+        input.focus();
+        input.select();
+        const commit = () => {
+          const val = input.value.trim() || oldName;
+          const newSpan = document.createElement('span');
+          newSpan.className = 'tab-name';
+          newSpan.textContent = val;
+          input.replaceWith(newSpan);
+          if (activeTabId === tabId) document.title = `betterslop — ${val}`;
+        };
+        input.addEventListener('blur', commit);
+        input.addEventListener('keydown', (e2) => {
+          if (e2.key === 'Enter') input.blur();
+          if (e2.key === 'Escape') { input.value = oldName; input.blur(); }
+        });
+      });
+
+      // Tab pane
+      const pane = document.createElement('div');
+      pane.className = 'tab-pane';
+      pane.id = tabId;
+      pane.innerHTML = `
+        <div class="terminal-pane"><div class="xterm-container" id="xterm-${tabId}"></div></div>
+        <div class="resize-handle" data-tab="${tabId}"></div>
+        <div class="bottom-panes">
+          <div class="webview-pane" data-type="linear">
+            <div class="wv-tab-bar">
+              <button class="wv-tab-add" title="New Linear tab">+</button>
+            </div>
+            <div class="webview-header">
+              <label>Linear</label>
+              <button class="nav-btn nav-back" title="Back">◀</button>
+              <button class="nav-btn nav-fwd" title="Forward">▶</button>
+              <input type="text" placeholder="https://linear.app/..." value="https://linear.app" class="wv-url" />
+            </div>
+            <div class="wv-container"></div>
+          </div>
+          <div class="vresize-handle" data-tab="${tabId}"></div>
+          <div class="webview-pane" data-type="github">
+            <div class="wv-tab-bar">
+              <button class="wv-tab-add" title="New GitHub tab">+</button>
+            </div>
+            <div class="webview-header">
+              <label>GitHub</label>
+              <button class="nav-btn nav-back" title="Back">◀</button>
+              <button class="nav-btn nav-fwd" title="Forward">▶</button>
+              <input type="text" placeholder="https://github.com/..." value="https://github.com" class="wv-url" />
+            </div>
+            <div class="wv-container"></div>
+          </div>
+        </div>
+      `;
+      content.appendChild(pane);
+
+      // Init webview tab managers — use snapshot URLs if restoring
+      const linearPane = pane.querySelector('[data-type="linear"]');
+      const githubPane = pane.querySelector('[data-type="github"]');
+      const linearTabs = new WebviewTabs(linearPane, 'persist:linear', 'https://linear.app',
+        snapshot && snapshot.linearUrls, snapshot && snapshot.linearActive);
+      const githubTabs = new WebviewTabs(githubPane, 'persist:github', 'https://github.com',
+        snapshot && snapshot.githubUrls, snapshot && snapshot.githubActive);
+
+      // Setup terminal — xterm.js with WebGL renderer
+      const term = new Terminal({
+        fontSize: 14,
+        fontFamily: "'MesloLGS NF', 'SF Mono', 'Fira Code', 'Cascadia Code', Menlo, monospace",
+        fontWeight: 'normal',
+        fontWeightBold: 'bold',
+        theme: {
+          background: '#0d1117',
+          foreground: '#c9d1d9',
+          cursor: '#58a6ff',
+          cursorAccent: '#0d1117',
+          selectionBackground: '#264f78',
+          selectionForeground: '#ffffff',
+        },
+        cursorBlink: true,
+        cursorStyle: 'block',
+        scrollback: 0,
+        allowTransparency: false,
+        drawBoldTextInBrightColors: false,
+        allowProposedApi: true,
+      });
+
+      // Unicode11 MUST load before any output
+      const unicode11 = new Unicode11Addon();
+      term.loadAddon(unicode11);
+      term.unicode.activeVersion = '11';
+
+      const fitAddon = new FitAddon();
+      term.loadAddon(fitAddon);
+      term.loadAddon(new WebLinksAddon());
+
+      // Copy selection to system clipboard on select
+      term.onSelectionChange(() => {
+        const sel = term.getSelection();
+        if (sel) {
+          require('electron').clipboard.writeText(sel);
+        }
+      });
+
+      tabs[tabId] = { tabEl, pane, term, fitAddon, cleanup: null, linearTabs, githubTabs };
+
+      // Open terminal after pane is visible
+      switchTab(tabId);
+
+      setTimeout(async () => {
+        const container = document.getElementById(`xterm-${tabId}`);
+        term.open(container);
+
+        // WebGL renderer for speed, fallback to Canvas
+        try {
+          const webgl = new WebglAddon();
+          webgl.onContextLoss(() => { webgl.dispose(); term.loadAddon(new CanvasAddon()); });
+          term.loadAddon(webgl);
+        } catch (e) {
+          try { term.loadAddon(new CanvasAddon()); } catch {}
+        }
+
+        // Double-fit: once now, once after a frame to catch layout reflows
+        fitAddon.fit();
+        await new Promise(r => requestAnimationFrame(r));
+        fitAddon.fit();
+
+        await ipcRenderer.invoke('pty-create', tabId, cwd || null);
+        // Sync pty to terminal's actual size
+        ipcRenderer.invoke('pty-resize', tabId, term.cols, term.rows);
+
+        const listener = (event, data) => term.write(data);
+        ipcRenderer.on(`pty-data-${tabId}`, listener);
+        tabs[tabId].cleanup = () => ipcRenderer.removeListener(`pty-data-${tabId}`, listener);
+        term.onData((data) => {
+          ipcRenderer.invoke('pty-write', tabId, data);
+        });
+        term.onResize(({ cols, rows }) => {
+          ipcRenderer.invoke('pty-resize', tabId, cols, rows);
+        });
+
+        // Fit on window resize (debounced to prevent resize race conditions with tmux)
+        let resizeTimeout;
+        const resizeObs = new ResizeObserver(() => {
+          clearTimeout(resizeTimeout);
+          resizeTimeout = setTimeout(() => fitAddon.fit(), 50);
+        });
+        resizeObs.observe(container);
+        tabs[tabId].resizeObs = resizeObs;
+      }, 50);
+
+      // Horizontal resize handle
+      setupHResize(pane, tabId);
+      setupVResize(pane, tabId);
+
+      saveSession();
+      return tabId;
+    }
+
+    function switchTab(tabId) {
+      if (activeTabId === tabId) return;
+      if (activeTabId && tabs[activeTabId]) {
+        tabs[activeTabId].tabEl.classList.remove('active');
+        tabs[activeTabId].pane.classList.remove('active');
+      }
+      activeTabId = tabId;
+      tabs[tabId].tabEl.classList.add('active');
+      tabs[tabId].pane.classList.add('active');
+
+      const nameEl = tabs[tabId].tabEl.querySelector('.tab-name');
+      document.title = `betterslop — ${nameEl ? nameEl.textContent : tabId}`;
+
+      setTimeout(() => {
+        if (tabs[tabId] && tabs[tabId].fitAddon) {
+          tabs[tabId].fitAddon.fit();
+        }
+      }, 50);
+      saveSession();
+    }
+
+    function closeTab(tabId) {
+      const tab = tabs[tabId];
+      if (!tab) return;
+
+      // Snapshot state before destroying UI
+      try {
+        const nameEl = tab.tabEl.querySelector('.tab-name');
+        const safeGetUrls = (mgr) => {
+          try { return mgr.tabs.map(t => { try { return t.wv.getURL(); } catch { return t.wv.src || ''; } }); }
+          catch { return []; }
+        };
+        const snapshot = {
+          tabId,
+          name: nameEl ? nameEl.textContent : 'Agent',
+          linearUrls: safeGetUrls(tab.linearTabs),
+          linearActive: tab.linearTabs.activeId ? tab.linearTabs.tabs.findIndex(t => t.id === tab.linearTabs.activeId) : 0,
+          githubUrls: safeGetUrls(tab.githubTabs),
+          githubActive: tab.githubTabs.activeId ? tab.githubTabs.tabs.findIndex(t => t.id === tab.githubTabs.activeId) : 0,
+          closedAt: Date.now(),
+        };
+        for (let i = closedTabs.length - 1; i >= 0; i--) {
+          if (closedTabs[i].tabId === tabId) closedTabs.splice(i, 1);
+        }
+        closedTabs.push(snapshot);
+        if (closedTabs.length > 20) closedTabs.shift();
+      } catch (e) { console.warn('snapshot failed:', e); }
+
+      // Tear down everything
+      try { if (tab.cleanup) tab.cleanup(); } catch {}
+      try { if (tab.resizeObs) tab.resizeObs.disconnect(); } catch {}
+      try { if (tab.term) tab.term.dispose(); } catch {}
+      try { tab.linearTabs.destroy(); } catch {}
+      try { tab.githubTabs.destroy(); } catch {}
+      ipcRenderer.invoke('pty-kill', tabId, false);
+      tab.tabEl.remove();
+      tab.pane.remove();
+      delete tabs[tabId];
+
+      const remaining = Object.keys(tabs);
+      if (remaining.length > 0) {
+        switchTab(remaining[remaining.length - 1]);
+      } else {
+        activeTabId = null;
+        document.title = 'betterslop';
+      }
+      saveSession();
+    }
+
+    async function reopenClosedTab(specificIndex) {
+      if (closedTabs.length === 0) return;
+
+      const snapshot = specificIndex !== undefined
+        ? closedTabs.splice(specificIndex, 1)[0]
+        : closedTabs.pop();
+      if (!snapshot) return;
+
+      // Force tabCounter so createTab produces the same tabId (for tmux reattach)
+      const targetNum = parseInt(snapshot.tabId.replace('tab-', ''));
+      const savedCounter = tabCounter;
+      tabCounter = targetNum - 1;
+
+      // createTab with linearUrls/githubUrls to avoid default webview creation
+      const tabId = createTab(snapshot.name, null, snapshot);
+      tabCounter = Math.max(tabCounter, savedCounter);
+    }
+
+    function setupHResize(pane, tabId) {
+      const handle = pane.querySelector(`.resize-handle[data-tab="${tabId}"]`);
+      const termPane = pane.querySelector('.terminal-pane');
+
+      handle.addEventListener('mousedown', (e) => {
+        const startY = e.clientY;
+        const startHeight = termPane.offsetHeight;
+        const onMove = (e) => {
+          const delta = e.clientY - startY;
+          const newHeight = Math.max(80, startHeight + delta);
+          termPane.style.height = newHeight + 'px';
+          if (tabs[tabId] && tabs[tabId].fitAddon) tabs[tabId].fitAddon.fit();
+        };
+        const onUp = () => {
+          document.removeEventListener('mousemove', onMove);
+          document.removeEventListener('mouseup', onUp);
+        };
+        document.addEventListener('mousemove', onMove);
+        document.addEventListener('mouseup', onUp);
+      });
+    }
+
+    function setupVResize(pane, tabId) {
+      const handle = pane.querySelector(`.vresize-handle[data-tab="${tabId}"]`);
+      const leftPane = handle.previousElementSibling;
+      const rightPane = handle.nextElementSibling;
+
+      handle.addEventListener('mousedown', (e) => {
+        const startX = e.clientX;
+        const startLeftWidth = leftPane.offsetWidth;
+        const startRightWidth = rightPane.offsetWidth;
+        const totalWidth = startLeftWidth + startRightWidth;
+
+        const onMove = (e) => {
+          const delta = e.clientX - startX;
+          const newLeft = Math.max(200, Math.min(totalWidth - 200, startLeftWidth + delta));
+          leftPane.style.flex = 'none';
+          rightPane.style.flex = 'none';
+          leftPane.style.width = newLeft + 'px';
+          rightPane.style.width = (totalWidth - newLeft) + 'px';
+        };
+        const onUp = () => {
+          document.removeEventListener('mousemove', onMove);
+          document.removeEventListener('mouseup', onUp);
+        };
+        document.addEventListener('mousemove', onMove);
+        document.addEventListener('mouseup', onUp);
+      });
+    }
+
+    // Add tab button
+    addTabBtn.addEventListener('click', () => createTab());
+
+    // Allow dropping tabs at the end (on the + button area)
+    addTabBtn.addEventListener('dragover', (e) => { e.preventDefault(); });
+    addTabBtn.addEventListener('drop', (e) => {
+      e.preventDefault();
+      const draggedId = e.dataTransfer.getData('text/plain');
+      const draggedTab = tabs[draggedId];
+      if (draggedTab) {
+        tabBar.insertBefore(draggedTab.tabEl, addTabBtn);
+        saveSession();
+      }
+    });
+
+    // History dropdown
+    const historyBtn = document.getElementById('history-btn');
+    const historyDropdown = document.getElementById('history-dropdown');
+
+    function renderHistory() {
+      if (closedTabs.length === 0) {
+        historyDropdown.innerHTML = '<div style="padding:12px;color:#8b949e;font-size:12px;text-align:center;">No closed tabs</div>';
+        return;
+      }
+      historyDropdown.innerHTML = '';
+      // Show newest first
+      for (let i = closedTabs.length - 1; i >= 0; i--) {
+        const ct = closedTabs[i];
+        const row = document.createElement('div');
+        const ago = timeAgo(ct.closedAt);
+        row.style.cssText = 'padding:8px 12px;cursor:pointer;border-bottom:1px solid #30363d;font-size:12px;display:flex;justify-content:space-between;align-items:center;';
+        row.innerHTML = `<span style="color:#f0f6fc;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:170px;">${ct.name}</span><span style="color:#8b949e;font-size:10px;flex-shrink:0;margin-left:8px;">${ago}</span>`;
+        row.addEventListener('mouseenter', () => row.style.background = '#21262d');
+        row.addEventListener('mouseleave', () => row.style.background = 'none');
+        const idx = i;
+        row.addEventListener('click', () => {
+          reopenClosedTab(idx);
+          historyDropdown.style.display = 'none';
+        });
+        historyDropdown.appendChild(row);
+      }
+    }
+
+    function timeAgo(ts) {
+      const diff = Date.now() - ts;
+      const mins = Math.floor(diff / 60000);
+      if (mins < 1) return 'just now';
+      if (mins < 60) return mins + 'm ago';
+      const hrs = Math.floor(mins / 60);
+      if (hrs < 24) return hrs + 'h ago';
+      return Math.floor(hrs / 24) + 'd ago';
+    }
+
+    historyBtn.addEventListener('click', () => {
+      const showing = historyDropdown.style.display !== 'none';
+      if (showing) {
+        historyDropdown.style.display = 'none';
+      } else {
+        renderHistory();
+        historyDropdown.style.display = 'block';
+      }
+    });
+
+    // Close dropdown when clicking elsewhere
+    document.addEventListener('click', (e) => {
+      if (!e.target.closest('#history-wrap')) {
+        historyDropdown.style.display = 'none';
+      }
+    });
+
+    // Menu-driven shortcuts (from main process)
+    ipcRenderer.on('menu-new-tab', () => createTab());
+    ipcRenderer.on('menu-close-tab', () => {
+      // Cmd+W closes a webview sub-tab, NOT the cockpit tab
+      // Cockpit tabs can only be closed via the X button
+      if (!activeTabId) return;
+      const tab = tabs[activeTabId];
+      if (!tab) return;
+      // Try closing active sub-tab in Linear, then GitHub
+      for (const mgr of [tab.linearTabs, tab.githubTabs]) {
+        if (mgr.tabs.length > 1 && mgr.activeId) {
+          mgr.closeTab(mgr.activeId);
+          return;
+        }
+      }
+      // If only one sub-tab in each, do nothing — don't close the cockpit tab
+    });
+    ipcRenderer.on('menu-reopen-tab', () => reopenClosedTab());
+
+    // Handle new-window from webviews (Cmd+click etc)
+    ipcRenderer.on('webview-new-tab', (event, { sourceId, url }) => {
+      for (const tab of Object.values(tabs)) {
+        for (const mgr of [tab.linearTabs, tab.githubTabs]) {
+          for (const t of mgr.tabs) {
+            if (t.wv.getWebContentsId && t.wv.getWebContentsId() === sourceId) {
+              mgr.addTab(url);
+              saveSession();
+              return;
+            }
+          }
+        }
+      }
+    });
+
+    // ---- Session persistence ----
+    let saveTimeout = null;
+    function saveSession() {
+      // Debounce saves to avoid hammering disk
+      clearTimeout(saveTimeout);
+      saveTimeout = setTimeout(async () => {
+        const sessionData = {
+          activeTabId,
+          tabCounter,
+          tabs: [],
+        };
+        for (const [tabId, tab] of Object.entries(tabs)) {
+          const nameEl = tab.tabEl.querySelector('.tab-name');
+          // Try to get terminal cwd
+          let termCwd = null;
+          try { termCwd = await ipcRenderer.invoke('get-pty-cwd', tabId); } catch {}
+
+          sessionData.tabs.push({
+            id: tabId,
+            name: nameEl ? nameEl.textContent : 'Agent',
+            termCwd,
+            linearUrls: tab.linearTabs.tabs.map(t => t.wv.getURL ? t.wv.getURL() : t.wv.src),
+            linearActive: tab.linearTabs.activeId ? tab.linearTabs.tabs.findIndex(t => t.id === tab.linearTabs.activeId) : 0,
+            githubUrls: tab.githubTabs.tabs.map(t => t.wv.getURL ? t.wv.getURL() : t.wv.src),
+            githubActive: tab.githubTabs.activeId ? tab.githubTabs.tabs.findIndex(t => t.id === tab.githubTabs.activeId) : 0,
+          });
+        }
+        sessionData.closedTabs = closedTabs;
+        ipcRenderer.invoke('save-session', sessionData);
+      }, 1000);
+    }
+
+    // Save periodically (catches navigation changes in webviews)
+    setInterval(saveSession, 30000);
+
+    // ---- Restore session or start fresh ----
+    function restoreSession(saved) {
+      if (!saved || !saved.tabs || saved.tabs.length === 0) {
+        createTab('Agent 1');
+        return;
+      }
+      // Restore counter minus number of tabs (createTab will re-increment each)
+      if (saved.tabCounter) tabCounter = saved.tabCounter - saved.tabs.length;
+      // Restore closed tabs history (persists across reboots, tmux session is a bonus)
+      if (saved.closedTabs) {
+        closedTabs.push(...saved.closedTabs);
+      }
+      for (const tabData of saved.tabs) {
+        createTab(tabData.name, tabData.termCwd, tabData);
+      }
+    }
+
+    // Listen for restore from main process
+    ipcRenderer.on('restore-session', (event, saved) => {
+      restoreSession(saved);
+    });
+
+    // If no restore message comes within 500ms, start fresh
+    setTimeout(() => {
+      if (Object.keys(tabs).length === 0) {
+        createTab('Agent 1');
+      }
+    }, 500);
+  </script>
+</body>
+</html>

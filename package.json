@@ -1,0 +1,28 @@
+{
+  "name": "betterslop",
+  "version": "1.0.0",
+  "description": "Multi-tab dev cockpit: terminal + Linear + GitHub in one window",
+  "main": "main.js",
+  "bin": {
+    "betterslop": "bin/betterslop.js"
+  },
+  "scripts": {
+    "start": "electron .",
+    "rebuild": "electron-rebuild"
+  },
+  "keywords": ["electron", "terminal", "linear", "github", "dev-tools", "cockpit"],
+  "license": "MIT",
+  "dependencies": {
+    "@xterm/addon-canvas": "^0.7.0",
+    "@xterm/addon-fit": "^0.10.0",
+    "@xterm/addon-unicode11": "^0.9.0",
+    "@xterm/addon-web-links": "^0.11.0",
+    "@xterm/addon-webgl": "^0.19.0",
+    "@xterm/xterm": "^5.5.0",
+    "electron-rebuild": "^3.2.9",
+    "node-pty": "^1.0.0"
+  },
+  "devDependencies": {
+    "electron": "^33.0.0"
+  }
+}
